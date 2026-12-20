@@ -46,8 +46,8 @@ class RememberMeCookie
     /** @var string Algorithm used to hash() the cookie value. Default value is 'sha256' */
     public $algo = 'sha256';
 
-    /** @var int The time the cookie expires passed to setcookie() If 0, the current time + 10 years will be used */
-    public $expires = 0;
+    /** @var int The cookie lifetime in seconds. If set to 0, 10 years worth of seconds will be used */
+    public $lifetime = 0;
 
     /** @var string The path on the server passed to setcookie(). Default value is '/' */
     public $path = "/";
@@ -108,12 +108,14 @@ class RememberMeCookie
     {
         $cookievalue = $cookievalue ? $cookievalue : RememberMeCookie::randomString($this->length);
         $cookiehash  = hash($this->algo, $cookievalue);
-        $cookieexpires = null;
-        if (!$this->expires) {
-            $cookieexpires = time() + (10 * 365 * 24 * 60 * 60); // 10 years
+        $now = time();
+        $cookieexpires = $now + (10 * 365 * 24 * 60 * 60); // default: 10 years
+        if ($this->lifetime) {
+            $cookieexpires = $now + (int)$this->lifetime;
         }
-        $createdat = (new \DateTime())->format('Y-m-d H:i:s');
-        $expiresat = \DateTime::createFromFormat('U', '' . $cookieexpires)->format('Y-m-d H:i:s');
+        // date() always formats in the default timezone
+        $createdat = date('Y-m-d H:i:s', $now);
+        $expiresat = date('Y-m-d H:i:s', $cookieexpires);
         $sql = "INSERT INTO $this->table (cookiehash, userid, createdat, expiresat) VALUES (?,?,?,?)";
         $this->pdo->prepare($sql)->execute([$cookiehash, $userid, $createdat, $expiresat]);
         setcookie(
@@ -136,9 +138,10 @@ class RememberMeCookie
     /**
      * Checks if there is a hash of the specified cookievalue in the database.
      * @param string $cookievalue Cookie value. If null, will use current cookiename to search in $_COOKIES
+     * @param bool $checkExpired If true, this function will check the expiresat column value too.
      * @return \stdClass|null If valid, an object representing the row in the database. Otherwise null.
      */
-    public function verify($cookievalue = null)
+    public function verify($cookievalue = null, bool $checkExpired = true)
     {
         if ($cookievalue == null) {
             $cookievalue = $this->cookieValue();
@@ -152,7 +155,7 @@ class RememberMeCookie
         );
         $stmt->execute(['cookiehash' => $cookiehash]);
         $row = $stmt->fetch(\PDO::FETCH_OBJ);
-        if ($this->isExpired($row)) {
+        if ($checkExpired && $this->isExpired($row)) {
             return null;
         }
         return $row;
@@ -203,7 +206,7 @@ class RememberMeCookie
      * @param \stdClass $row stdClass holding row information
      * @return boolean true or false
      */
-    protected function isExpired($row)
+    public function isExpired($row)
     {
         if ($row->expiresat == null) {
             return false;
