@@ -141,7 +141,7 @@ class RememberMeCookie
      * @param bool $checkExpired If true, this function will check the expiresat column value too.
      * @return \stdClass|null If valid, an object representing the row in the database. Otherwise null.
      */
-    public function verify($cookievalue = null, bool $checkExpired = true)
+    public function verify($cookievalue = null, $checkExpired = true)
     {
         if ($cookievalue == null) {
             $cookievalue = $this->cookieValue();
