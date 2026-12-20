@@ -4,7 +4,7 @@ Easy to use RememberMeCookie class with no dependencies except PDO.
 
 Features:
 - PSR-12 compliant
-- Works with PHP 5.4 and above
+- Works with PHP 5.6 and above
 - The hash of the cookie value (by default SHA256) is stored in the database
 
 ## Setup
